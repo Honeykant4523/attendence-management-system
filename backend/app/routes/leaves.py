@@ -52,6 +52,8 @@ def apply_leave():
         return jsonify({"error": "leaveType, startDate, endDate and reason are required."}), 400
     if data["leaveType"] not in {"paid", "sick", "casual"}:
         return jsonify({"error": "Unsupported leave type."}), 400
+    if not isinstance(data["reason"], str) or not data["reason"].strip():
+        return jsonify({"error": "reason cannot be empty."}), 400
     try:
         start, end = parse_date(data["startDate"], "startDate"), parse_date(data["endDate"], "endDate")
     except ValueError as error:
