@@ -20,3 +20,9 @@ def test_parse_date_accepts_valid_calendar_dates(value, expected):
 def test_parse_date_rejects_invalid_calendar_dates(value):
     with pytest.raises(ValueError):
         parse_date(value)
+
+
+@pytest.mark.parametrize("value", ["20261129", "2026-11-9", "2026/11/29"])
+def test_parse_date_rejects_noncanonical_iso_format(value):
+    with pytest.raises(ValueError, match="ISO formatted"):
+        parse_date(value)
