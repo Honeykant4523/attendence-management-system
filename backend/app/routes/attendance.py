@@ -81,16 +81,21 @@ def manual_attendance_request():
     data, error = payload(("reason",))
     if error:
         return error
+    reason = data["reason"].strip()
+    if not reason:
+        return jsonify({"error": "reason cannot be empty."}), 400
+    kind = data.get("kind", "check_in")
+    if kind not in {"check_in", "check_out"}:
+        return jsonify({"error": "kind must be check_in or check_out."}), 400
     employee = current_employee()
     if not employee:
         return jsonify({"error": "Employee profile not found."}), 400
     at = _now_or_payload(data)
     record = Attendance.query.filter_by(employee_id=employee.id, attendance_date=at.date()).first()
     correction = AttendanceCorrection(attendance_id=record.id if record else None, requested_by_id=current_user().id,
-                                      reason=data["reason"].strip(), requested_check_in=at if data.get("kind", "check_in") == "check_in" else None,
-                                      requested_check_out=at if data.get("kind") == "check_out" else None)
+                                      reason=reason, requested_check_in=at if kind == "check_in" else None,
+                                      requested_check_out=at if kind == "check_out" else None)
     db.session.add(correction)
-    kind = data.get("kind", "check_in")
     if current_app.config["AUTO_APPROVE_MANUAL_ATTENDANCE"]:
         try:
             record = (check_in(employee, at, "manual_auto_approved", True, correction.reason)
