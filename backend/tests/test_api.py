@@ -165,3 +165,35 @@ def test_employee_creation_rejects_invalid_first_name(client, first_name):
 
     assert response.status_code == 400
     assert response.json["error"] == "firstName and lastName must be non-empty strings."
+
+
+def test_admin_employee_update_rejects_blank_name_and_email(client):
+    headers = bootstrap(client)
+    created = client.post("/api/employees", headers=headers, json={
+        "email": "profile-admin@example.test", "password": "employee-password",
+        "firstName": "Profile", "lastName": "Tester",
+    })
+    employee_id = created.json["employee"]["id"]
+
+    blank_name = client.patch(f"/api/employees/{employee_id}", headers=headers, json={"firstName": "   "})
+    blank_email = client.patch(f"/api/employees/{employee_id}", headers=headers, json={"email": "   "})
+
+    assert blank_name.status_code == 400
+    assert blank_email.status_code == 400
+
+
+def test_employee_self_update_rejects_non_string_name(client):
+    headers = bootstrap(client)
+    created = client.post("/api/employees", headers=headers, json={
+        "email": "profile-self@example.test", "password": "employee-password",
+        "firstName": "Profile", "lastName": "Tester",
+    })
+    login = client.post("/api/auth/login", json={
+        "email": "profile-self@example.test", "password": "employee-password",
+    })
+    employee_headers = {"Authorization": f"Bearer {login.json['accessToken']}"}
+
+    response = client.patch("/api/employees/me", headers=employee_headers, json={"lastName": 42})
+
+    assert response.status_code == 400
+    assert response.json["error"] == "lastName must be a non-empty string."
