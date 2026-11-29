@@ -111,3 +111,23 @@ def test_manual_attendance_request_rejects_invalid_kind_and_blank_reason(client,
 
     assert response.status_code == 400
     assert response.json["error"] == expected_error
+
+
+def test_manual_attendance_request_returns_400_for_invalid_timestamp(client):
+    bootstrap(client)
+    created = client.post("/api/employees", json={
+        "email": "timestamp@example.test", "password": "employee-password",
+        "firstName": "Time", "lastName": "Tester",
+    }, headers=auth_header(client))
+    assert created.status_code == 201
+    login = client.post("/api/auth/login", json={
+        "email": "timestamp@example.test", "password": "employee-password",
+    })
+    employee_headers = {"Authorization": f"Bearer {login.json['accessToken']}"}
+
+    response = client.post("/api/attendance/manual-request", headers=employee_headers, json={
+        "reason": "Correct my check-in", "at": "not-a-timestamp",
+    })
+
+    assert response.status_code == 400
+    assert response.json["error"] == "at must be an ISO timestamp."
