@@ -83,12 +83,17 @@ def update_employee(employee_id):
     data, error = payload()
     if error:
         return error
+    for field in ("firstName", "lastName"):
+        if field in data and (not isinstance(data[field], str) or not data[field].strip()):
+            return jsonify({"error": f"{field} must be a non-empty string."}), 400
     scalar_fields = {"firstName": "first_name", "lastName": "last_name", "phone": "phone", "active": "active",
                      "departmentId": "department_id", "designationId": "designation_id", "shiftId": "shift_id"}
     for api_name, model_name in scalar_fields.items():
         if api_name in data:
-            setattr(employee, model_name, data[api_name])
+            setattr(employee, model_name, data[api_name].strip() if api_name in {"firstName", "lastName"} else data[api_name])
     if "email" in data:
+        if not isinstance(data["email"], str) or not data["email"].strip():
+            return jsonify({"error": "email must be a non-empty string."}), 400
         email = data["email"].strip().lower()
         conflict = User.query.filter(User.email == email, User.id != employee.user_id).first()
         if conflict:
@@ -111,14 +116,16 @@ def update_my_profile():
         return error
     for api_name, model_name in {"firstName": "first_name", "lastName": "last_name", "phone": "phone"}.items():
         if api_name in data:
-            value = data[api_name].strip() if isinstance(data[api_name], str) else data[api_name]
-            if api_name in {"firstName", "lastName"} and not value:
-                return jsonify({"error": f"{api_name} cannot be empty."}), 400
+            value = data[api_name]
+            if api_name in {"firstName", "lastName"}:
+                if not isinstance(value, str) or not value.strip():
+                    return jsonify({"error": f"{api_name} must be a non-empty string."}), 400
+                value = value.strip()
             setattr(employee, model_name, value)
     if "email" in data:
+        if not isinstance(data["email"], str) or not data["email"].strip():
+            return jsonify({"error": "email must be a non-empty string."}), 400
         email = data["email"].strip().lower()
-        if not email:
-            return jsonify({"error": "email cannot be empty."}), 400
         conflict = User.query.filter(User.email == email, User.id != employee.user_id).first()
         if conflict:
             return jsonify({"error": "Email already exists."}), 409
