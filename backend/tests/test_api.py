@@ -89,3 +89,25 @@ def test_leave_requires_approval_and_balance(client):
     reviewed = client.post(f"/api/leaves/{applied.json['leave']['id']}/review", headers=headers, json={"decision": "approved"})
     assert reviewed.status_code == 200
     assert reviewed.json["leave"]["status"] == "approved"
+
+
+@pytest.mark.parametrize("payload, expected_error", [
+    ({"reason": "Need correction", "kind": "clock_in"}, "kind must be check_in or check_out."),
+    ({"reason": "   "}, "reason cannot be empty."),
+])
+def test_manual_attendance_request_rejects_invalid_kind_and_blank_reason(client, payload, expected_error):
+    headers = bootstrap(client)
+    created = client.post("/api/employees", headers=headers, json={
+        "email": "employee@example.test", "password": "employee-password",
+        "firstName": "Eli", "lastName": "Employee",
+    })
+    assert created.status_code == 201
+    login = client.post("/api/auth/login", json={
+        "email": "employee@example.test", "password": "employee-password",
+    })
+    employee_headers = {"Authorization": f"Bearer {login.json['accessToken']}"}
+
+    response = client.post("/api/attendance/manual-request", headers=employee_headers, json=payload)
+
+    assert response.status_code == 400
+    assert response.json["error"] == expected_error
