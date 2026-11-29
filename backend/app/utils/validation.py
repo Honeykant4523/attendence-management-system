@@ -15,7 +15,10 @@ def payload(required=()):
 
 def parse_date(value, field_name="date"):
     try:
-        return date.fromisoformat(value)
+        parsed = date.fromisoformat(value)
+        if not isinstance(value, str) or parsed.isoformat() != value:
+            raise ValueError
+        return parsed
     except (TypeError, ValueError):
         raise ValueError(f"{field_name} must be ISO formatted (YYYY-MM-DD).")
 
