@@ -153,3 +153,15 @@ def test_leave_request_rejects_whitespace_only_reason(client):
 
     assert response.status_code == 400
     assert response.json["error"] == "reason cannot be empty."
+
+
+@pytest.mark.parametrize("first_name", ["   ", 123])
+def test_employee_creation_rejects_invalid_first_name(client, first_name):
+    headers = bootstrap(client)
+    response = client.post("/api/employees", headers=headers, json={
+        "email": "invalid-name@example.test", "password": "employee-password",
+        "firstName": first_name, "lastName": "Tester",
+    })
+
+    assert response.status_code == 400
+    assert response.json["error"] == "firstName and lastName must be non-empty strings."
