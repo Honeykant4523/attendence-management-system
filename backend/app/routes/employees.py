@@ -47,8 +47,9 @@ def create_employee():
     if error:
         return error
     email = data["email"].strip().lower()
-    if not data["firstName"].strip() or not data["lastName"].strip():
-        return jsonify({"error": "firstName and lastName cannot be empty."}), 400
+    if (not isinstance(data["firstName"], str) or not data["firstName"].strip()
+            or not isinstance(data["lastName"], str) or not data["lastName"].strip()):
+        return jsonify({"error": "firstName and lastName must be non-empty strings."}), 400
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "Email already exists."}), 409
     if len(data["password"]) < 10:
