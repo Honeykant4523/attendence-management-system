@@ -11,6 +11,19 @@ from ..utils.validation import payload
 employees_bp = Blueprint("employees", __name__)
 
 
+def _shift_policy_minutes(data):
+    try:
+        grace = int(data.get("graceMinutes", 10))
+        full_day = int(data.get("fullDayMinutes", 480))
+        half_day = int(data.get("halfDayMinutes", 240))
+        overtime_after = int(data.get("overtimeAfterMinutes", 480))
+    except (TypeError, ValueError):
+        raise ValueError("Shift policy minutes must be integers.")
+    if grace < 0 or min(full_day, half_day, overtime_after) <= 0 or half_day > full_day:
+        raise ValueError("Shift policy minutes must be positive; grace cannot be negative and half-day cannot exceed full-day.")
+    return grace, full_day, half_day, overtime_after
+
+
 @employees_bp.get("/employees")
 @roles_required(Role.SUPER_ADMIN.value, Role.HR_ADMIN.value)
 def list_employees():
@@ -219,12 +232,13 @@ def create_shift():
     if error:
         return error
     try:
+        grace, full_day, half_day, overtime_after = _shift_policy_minutes(data)
         item = Shift(name=data["name"].strip(), start_time=time.fromisoformat(data["startTime"]),
-                     end_time=time.fromisoformat(data["endTime"]), grace_minutes=int(data.get("graceMinutes", 10)),
-                     full_day_minutes=int(data.get("fullDayMinutes", 480)), half_day_minutes=int(data.get("halfDayMinutes", 240)),
-                     overtime_after_minutes=int(data.get("overtimeAfterMinutes", 480)))
-    except (TypeError, ValueError):
-        return jsonify({"error": "Shift times and policy minutes are invalid."}), 400
+                     end_time=time.fromisoformat(data["endTime"]), grace_minutes=grace,
+                     full_day_minutes=full_day, half_day_minutes=half_day,
+                     overtime_after_minutes=overtime_after)
+    except (TypeError, ValueError) as error:
+        return jsonify({"error": str(error) or "Shift times and policy minutes are invalid."}), 400
     db.session.add(item)
     try:
         db.session.commit()
