@@ -13,6 +13,14 @@ from ..utils.validation import parse_date, payload
 leaves_bp = Blueprint("leaves", __name__)
 ALLOWED_DOCUMENTS = {".pdf", ".png", ".jpg", ".jpeg"}
 
+ 
+def _normalize_reviewer_note(value):
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("note must be a string.")
+    return value.strip() or None
+
 
 def _business_days(start: date, end: date) -> float:
     holiday_dates = {item.holiday_date for item in Holiday.query.filter(Holiday.holiday_date.between(start, end)).all()}
@@ -110,7 +118,10 @@ def review_leave(leave_id):
     leave.status = data["decision"]
     leave.reviewed_by_id = current_user().id
     leave.reviewed_at = datetime.utcnow()
-    leave.reviewer_note = data.get("note", "").strip() or None
+    try:
+        leave.reviewer_note = _normalize_reviewer_note(data.get("note", ""))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
     add_audit_log(current_user().id, "leave_reviewed", "leave_request", leave.id, {"decision": leave.status}, request.remote_addr)
     db.session.commit()
     return jsonify({"leave": leave.to_dict()})
