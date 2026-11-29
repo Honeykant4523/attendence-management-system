@@ -13,6 +13,12 @@ from ..utils.validation import payload
 auth_bp = Blueprint("auth", __name__)
 
 
+def _normalize_email(value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("email must be a non-empty string.")
+    return value.strip().lower()
+
+
 def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -22,9 +28,13 @@ def register():
     data, error = payload(("email", "password", "firstName", "lastName"))
     if error:
         return error
-    if len(data["password"]) < 10:
-        return jsonify({"error": "Password must be at least 10 characters."}), 400
-    if User.query.filter_by(email=data["email"].strip().lower()).first():
+    if not isinstance(data["password"], str) or len(data["password"]) < 10:
+        return jsonify({"error": "Password must be a string of at least 10 characters."}), 400
+    try:
+        email = _normalize_email(data["email"])
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    if User.query.filter_by(email=email).first():
         return jsonify({"error": "An account with this email already exists."}), 409
     # Only the very first account can become the bootstrap administrator.
     requested_role = data.get("role", Role.EMPLOYEE.value)
@@ -42,7 +52,7 @@ def register():
         if requested_role not in {role.value for role in Role}:
             return jsonify({"error": "Invalid role."}), 400
 
-    user = User(email=data["email"].strip().lower(), role=requested_role)
+    user = User(email=email, role=requested_role)
     user.set_password(data["password"])
     db.session.add(user)
     db.session.flush()
@@ -61,7 +71,11 @@ def login():
     data, error = payload(("email", "password"))
     if error:
         return error
-    user = User.query.filter_by(email=data["email"].strip().lower()).first()
+    try:
+        email = _normalize_email(data["email"])
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    user = User.query.filter_by(email=email).first()
     if not user or not user.is_active or not user.check_password(data["password"]):
         return jsonify({"error": "Invalid email or password."}), 401
     token = create_access_token(identity=str(user.id), additional_claims={"role": user.role})
@@ -84,7 +98,11 @@ def forgot_password():
     data, error = payload(("email",))
     if error:
         return error
-    user = User.query.filter_by(email=data["email"].strip().lower()).first()
+    try:
+        email = _normalize_email(data["email"])
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    user = User.query.filter_by(email=email).first()
     response = {"message": "If the account exists, reset instructions have been created."}
     if user:
         raw_token = secrets.token_urlsafe(32)
