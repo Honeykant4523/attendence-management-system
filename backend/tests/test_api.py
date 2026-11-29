@@ -131,3 +131,25 @@ def test_manual_attendance_request_returns_400_for_invalid_timestamp(client):
 
     assert response.status_code == 400
     assert response.json["error"] == "at must be an ISO timestamp."
+
+
+def test_leave_request_rejects_whitespace_only_reason(client):
+    headers = bootstrap(client)
+    created = client.post("/api/employees", headers=headers, json={
+        "email": "leave-reason@example.test", "password": "employee-password",
+        "firstName": "Leave", "lastName": "Tester",
+    })
+    assert created.status_code == 201
+    login = client.post("/api/auth/login", json={
+        "email": "leave-reason@example.test", "password": "employee-password",
+    })
+    employee_headers = {"Authorization": f"Bearer {login.json['accessToken']}"}
+    tomorrow = date.fromordinal(date.today().toordinal() + 1).isoformat()
+
+    response = client.post("/api/leaves", headers=employee_headers, json={
+        "leaveType": "casual", "startDate": tomorrow, "endDate": tomorrow,
+        "reason": "   ",
+    })
+
+    assert response.status_code == 400
+    assert response.json["error"] == "reason cannot be empty."
