@@ -18,6 +18,15 @@ def _now_or_payload(data):
     return parse_datetime(data["at"], "at") if data.get("at") else datetime.now()
 
 
+def _normalize_manual_reason(value):
+    if not isinstance(value, str):
+        raise ValueError("reason must be a string.")
+    reason = value.strip()
+    if not reason:
+        raise ValueError("reason cannot be empty.")
+    return reason
+
+
 @attendance_bp.get("/attendance")
 @roles_required(Role.SUPER_ADMIN.value, Role.HR_ADMIN.value, Role.EMPLOYEE.value)
 def list_attendance():
@@ -81,9 +90,10 @@ def manual_attendance_request():
     data, error = payload(("reason",))
     if error:
         return error
-    reason = data["reason"].strip()
-    if not reason:
-        return jsonify({"error": "reason cannot be empty."}), 400
+    try:
+        reason = _normalize_manual_reason(data["reason"])
+    except ValueError as err:
+        return jsonify({"error": str(err)}), 400
     kind = data.get("kind", "check_in")
     if kind not in {"check_in", "check_out"}:
         return jsonify({"error": "kind must be check_in or check_out."}), 400
