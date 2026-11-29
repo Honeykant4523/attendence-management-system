@@ -90,7 +90,10 @@ def manual_attendance_request():
     employee = current_employee()
     if not employee:
         return jsonify({"error": "Employee profile not found."}), 400
-    at = _now_or_payload(data)
+    try:
+        at = _now_or_payload(data)
+    except ValueError as err:
+        return jsonify({"error": str(err)}), 400
     record = Attendance.query.filter_by(employee_id=employee.id, attendance_date=at.date()).first()
     correction = AttendanceCorrection(attendance_id=record.id if record else None, requested_by_id=current_user().id,
                                       reason=reason, requested_check_in=at if kind == "check_in" else None,
